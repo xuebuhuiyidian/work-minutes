@@ -1,0 +1,89 @@
+“算子”（Operator，常简写为 Op）是深度学习和高性能计算中的一个基础概念，你可以把它理解为：
+
+对数据执行某种数学或逻辑操作的“函数”或“计算单元”。
+
+🧩 通俗类比
+
+想象你在做菜：
+- 食材 = 张量（Tensor，如图像、向量）
+- 菜谱步骤 = 算子（如“切丁”、“炒”、“加盐”）
+- 最终菜品 = 模型输出
+
+在神经网络中，每一步计算（如卷积、矩阵乘、激活函数）都是一个算子。
+
+🔢 技术定义
+
+在 PyTorch / TensorFlow / CUDA 等框架中：
+
+算子 = 输入张量 → 执行计算 → 输出张量 的一个可调用单元
+
+常见算子示例：
+算子名称   数学含义   作用
+torch.add(a, b)    a + b    元素相加
+
+torch.matmul(A, B)    A times B    矩阵乘法
+
+torch.nn.Conv2d   卷积运算   提取图像特征
+
+torch.nn.Softmax    text{softmax}(x_i) = frac{e^{x_i}}{sum_j e^{x_j}}    归一化概率
+
+Attention    text{Attention}(Q,K,V) = text{softmax}(frac{QK^T}{sqrt{d}})V    注意力机制（由多个子算子组成）
+
+⚙️ 算子的层级结构
+
+1. 高层算子（High-level Op）  
+   - 如 torch.nn.Transformer
+   - 由多个底层算子组合而成
+
+2. 底层算子（Low-level / Kernel Op）  
+   - 如 gemm（通用矩阵乘）、layernorm_kernel
+   - 直接映射到 GPU CUDA kernel
+   - FlashAttention、FlashInfer 就是高度优化的底层注意力算子
+
+💡 为什么“算子”在 L20 / Wan / SGLang 中很重要？
+
+当你运行：
+--attention-backend fa3
+
+实际上是在说：
+
+“不要用默认的 torch.nn.functional.scaled_dot_product_attention，  
+改用 FlashAttention-3 这个高度优化的注意力算子！”
+
+优势：
+默认算子   FlashAttention-3 算子
+多次 HBM 读写（慢）   融合计算 + 共享内存优化（快）
+
+显存占用高   显存占用低（O(1) 中间缓存）
+
+未针对 sm89 优化   针对 L20（sm89）特化
+
+✅ 所以：换一个更好的“算子”，就能提速 2~3 倍！
+
+🖥️ 算子与硬件的关系
+
+- CPU 算子：用 AVX 指令集加速
+- GPU 算子：用 CUDA Core / Tensor Core 加速
+- 专用芯片（如 NPU）：有定制算子库（如 Ascend C）
+
+NVIDIA L20 的 Tensor Core 特别擅长执行 fp16 精度的 矩阵乘（GEMM）算子 —— 而这正是 DiT 和 Attention 的核心！
+
+📦 算子如何被“安装”？
+
+当你 pip install flash-attn，实际是：
+1. 编译一组 CUDA C++ kernel
+2. 封装成 Python 可调用的 PyTorch 算子
+3. 注册到 PyTorch 的算子库中
+
+之后你就可以：
+from flash_attn import flash_attn_func  # 这就是一个自定义算子
+
+✅ 总结一句话
+
+算子 = 深度学习中的“计算积木”。  
+模型由算子搭建，性能由算子决定。  
+FlashAttention、SageAttention、FlashInfer 本质上都是“更快的注意力算子”。
+
+所以，当你优化 --attention-backend，你就是在替换模型中最耗时的那个“积木”，从而让整个系统飞起来 🚀。
+
+如果你看到“算子融合”、“自定义算子”、“算子库”等术语，现在就知道它们指的是什么啦！
